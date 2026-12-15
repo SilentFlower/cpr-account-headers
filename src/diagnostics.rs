@@ -12,6 +12,7 @@ use gateway_plugin_sdk::{
     },
     client::TypedCall,
 };
+use memchr::memmem;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -109,7 +110,8 @@ impl Diagnostics {
         body: &[u8],
     ) -> Result<Option<String>, PluginFault> {
         const FIELD: &str = "cpr_account_headers_test";
-        if !body.windows(FIELD.len()).any(|w| w == FIELD.as_bytes()) {
+        // 大多数正文没有检测标记。即使登记表为空，也要识别并拒绝过期或伪造的检测请求
+        if memmem::find(body, FIELD.as_bytes()).is_none() {
             return Ok(None);
         }
         let value: Value = serde_json::from_slice(body).map_err(|_| {

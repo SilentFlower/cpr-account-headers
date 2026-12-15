@@ -37,7 +37,9 @@ struct Host {
 
 impl Host {
     async fn start(state: State) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_cpr-account-headers"))
+        let executable = std::env::var_os("CPR_PLUGIN_TEST_BINARY")
+            .unwrap_or_else(|| env!("CARGO_BIN_EXE_cpr-account-headers").into());
+        let mut child = Command::new(executable)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
@@ -393,6 +395,31 @@ async fn failures_and_cancel_keep_session_usable_without_replaying_next() {
     assert_eq!(host.next_count, 2);
     host.cancel_next = false;
     assert!(host.outbound(ACCOUNT, false, b"payload").await.is_ok());
+    assert_eq!(host.next_count, 3);
+}
+
+#[tokio::test]
+async fn large_bodies_preserve_user_text_and_reject_unregistered_diagnostics() {
+    let mut host = Host::start(State::new()).await;
+    let text = "x".repeat(512 * 1024);
+    for value in [
+        json!({"input":text}),
+        json!({"input":format!("{text} cpr_account_headers_test")}),
+        json!({"input":text,"metadata":{"cpr_account_headers_test_extra":"other"}}),
+    ] {
+        let body = serde_json::to_vec(&value).unwrap();
+        let (_, actual) = host.outbound(ACCOUNT, false, &body).await.unwrap();
+        assert_eq!(actual, body);
+    }
+    // 标记在大正文末尾也要走原来的身份校验，不能以登记表为空为由直接放行
+    for marker in [json!("f".repeat(32)), json!(false), Value::Null] {
+        let body = serde_json::to_vec(&json!({
+            "input":text, "metadata":{"cpr_account_headers_test":marker}
+        }))
+        .unwrap();
+        let error = host.outbound(ACCOUNT, false, &body).await.unwrap_err();
+        assert_eq!(error.code, ErrorCode::Rejected);
+    }
     assert_eq!(host.next_count, 3);
 }
 
