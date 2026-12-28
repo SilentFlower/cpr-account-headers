@@ -2,7 +2,7 @@
 
 为选定账号覆写发往模型上游的请求头，提供宿主管理端扩展页
 
-**宿主升级**　CPR 3.69.0 请使用 [v0.2.2](https://github.com/SilentFlower/cpr-account-headers/releases/tag/v0.2.2)。升级至 CPR 3.70.0 后，在原实例切换至 v0.2.3，确认插件运行正常再恢复流量。定向检测请同时升级「账号请求头检测」至 v0.1.2，原有覆写规则和出站绑定保存在原实例中
+**宿主升级**　CPR 3.69.0 请使用 [v0.2.2](https://github.com/SilentFlower/cpr-account-headers/releases/tag/v0.2.2)。升级至 CPR 3.70.0 后，在原实例切换至 v0.2.4，确认插件运行正常再恢复流量。定向检测请同时升级「账号请求头检测」至 v0.1.3，原有覆写规则和出站绑定保存在原实例中
 
 ## 使用
 
@@ -60,7 +60,7 @@ CPR 的 `outbound` 接口在进入插件、调用下一层以及返回时传递�
 
 发行包面向 Linux x86_64，要求 glibc 2.34 或更高。面向 CPR `>=3.70.0, <4.0.0`，使用清单 v2、RPC v9、`middleware v7` 与 `management v2`。SDK 固定到 `e110812fe1b6726459ce709ec11e7cb4f59c9643`，UI 固定为 `@codex-proxy/ui 0.8.0`
 
-需要 Rust `1.99.1`、Node.js `>=24`、pnpm `12.6.0` 和与目标 SDK 合同匹配的 `cpr-plugin`
+需要 Rust `1.99.1`、Node.js `26.13.0`、pnpm `12.30.1` 和与目标 SDK 合同匹配的 `cpr-plugin`
 
 ```bash
 cargo fmt -- --check
