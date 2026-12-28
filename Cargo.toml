@@ -1,13 +1,13 @@
 [package]
 name = "cpr-account-headers"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2024"
 rust-version = "1.99.1"
 license = "Apache-2.0"
 publish = false
 
 [dependencies]
-gateway-plugin-sdk = { git = "https://github.com/SilentFlower/codex-proxy-rs.git", rev = "1a2a4a56aed0a9660f173cb1d125b9728e2f214c", features = ["io"] }
+gateway-plugin-sdk = { git = "https://github.com/SilentFlower/codex-proxy-rs.git", rev = "e110812fe1b6726459ce709ec11e7cb4f59c9643", features = ["io"] }
 http = "1.4.0"
 memchr = "2.8.3"
 serde = { version = "1.0.228", features = ["derive"] }

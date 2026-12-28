@@ -7,10 +7,15 @@ use std::{
 };
 
 use gateway_plugin_sdk::{
-    CallContext, ErrorCode, Frame, Handshake, Manifest, Message, PluginFault, Stage,
+    CallContext, ErrorCode, Frame, Handshake, Manifest, Message, PROTOCOL_VERSION, PluginFault,
+    Stage,
+    call::middleware::{
+        AccountRelation, MiddlewareHeader,
+        outbound::{CallHead, Metadata, RequestHead, Target},
+    },
     client::{read_frame, write_frame},
 };
-use serde_json::{Value, json};
+use serde_json::{Value, from_value, json, to_value};
 use tokio::{
     process::{Child, ChildStdin, ChildStdout, Command},
     time::timeout,
@@ -63,7 +68,7 @@ impl Host {
         host.send(
             Message::Hello {
                 handshake: Handshake {
-                    protocol_version: 7,
+                    protocol_version: PROTOCOL_VERSION,
                     artifact_sha256: "a".repeat(64),
                     plugin_id: manifest.plugin_id().unwrap(),
                     instance_id: "headers-test".into(),
@@ -79,7 +84,7 @@ impl Host {
         assert!(matches!(
             host.read().await.message,
             Message::Ready {
-                protocol_version: 7,
+                protocol_version: PROTOCOL_VERSION,
                 ..
             }
         ));
@@ -275,12 +280,54 @@ impl Host {
         account: &str,
         websocket: bool,
         body: &[u8],
-    ) -> Result<(Value, Vec<u8>), PluginFault> {
-        self.call(Stage::Outbound, "middleware.handle", json!({
-            "metadata":{"request_id":"request","client_key_id":"key","account_group_ids":[],"provider":"openai","model":"test-model","account_id":account,"attempt_index":1},
-            "request":{"target":if websocket {json!({"kind":"websocket","uri":"wss://example.test/responses"})} else {json!({"kind":"http","method":"POST","uri":"https://example.test/responses"})},
-            "headers":[{"name":"User-Agent","value":b"original".to_vec()},{"name":"x-untouched","value":vec![0xff_u8,0x80]}]}
-        }), body.to_vec()).await
+    ) -> Result<(RequestHead, Vec<u8>), PluginFault> {
+        let target = if websocket {
+            Target::WebSocket {
+                uri: "wss://example.test/responses".into(),
+            }
+        } else {
+            Target::Http {
+                method: "POST".into(),
+                uri: "https://example.test/responses".into(),
+            }
+        };
+        // 由 SDK 编解码头值，按原始字节验证非 UTF-8 字段在覆写后仍完整
+        let input = CallHead {
+            metadata: Metadata {
+                request_id: "request".into(),
+                client_key_id: "key".into(),
+                account_group_ids: Vec::new(),
+                provider: "openai".into(),
+                model: Some("test-model".into()),
+                account_id: account.into(),
+                account_relation: AccountRelation::Unknown,
+                attempt_index: 1,
+            },
+            request: RequestHead {
+                target: target.clone(),
+                headers: vec![
+                    MiddlewareHeader {
+                        name: "User-Agent".into(),
+                        value: b"original".to_vec(),
+                    },
+                    MiddlewareHeader {
+                        name: "x-untouched".into(),
+                        value: vec![0xff, 0x80],
+                    },
+                ],
+            },
+        };
+        let (result, payload) = self
+            .call(
+                Stage::Outbound,
+                "middleware.handle",
+                to_value(input).unwrap(),
+                body.to_vec(),
+            )
+            .await?;
+        let head: RequestHead = from_value(result).unwrap();
+        assert_eq!(head.target, target);
+        Ok((head, payload))
     }
 }
 
@@ -355,26 +402,23 @@ async fn management_and_account_rules_survive_process_restart() {
         };
         let (head, returned) = host.outbound(ACCOUNT, websocket, body).await.unwrap();
         assert_eq!(returned, body);
-        assert_eq!(head["headers"][0]["value"], json!([255, 128]));
-        assert_eq!(head["headers"][1]["value"], json!(b"custom-agent".to_vec()));
-        assert_eq!(
-            head["target"]["kind"],
-            if websocket { "websocket" } else { "http" }
-        );
+        assert_eq!(head.headers[0].name, "x-untouched");
+        assert_eq!(head.headers[0].value, [255, 128]);
+        assert_eq!(head.headers[1].value, b"custom-agent");
     }
     let (head, _) = host.outbound(OTHER, false, b"unchanged").await.unwrap();
-    assert_eq!(head["headers"][0]["value"], json!(b"original".to_vec()));
+    assert_eq!(head.headers[0].value, b"original");
     assert_eq!(host.next_count, 3);
     let state = host.state.clone();
     drop(host);
     let mut host = Host::start(state).await;
     let (head, _) = host.outbound(ACCOUNT, false, b"restart").await.unwrap();
-    assert_eq!(head["headers"][1]["value"], json!(b"custom-agent".to_vec()));
+    assert_eq!(head.headers[1].value, b"custom-agent");
     let mut disabled = saved;
     disabled["enabled"] = json!(false);
     assert_eq!(host.management("POST", "rule", "", disabled).await.0, 200);
     let (head, _) = host.outbound(ACCOUNT, false, b"disabled").await.unwrap();
-    assert_eq!(head["headers"][0]["value"], json!(b"original".to_vec()));
+    assert_eq!(head.headers[0].value, b"original");
 }
 
 #[tokio::test]
@@ -455,10 +499,7 @@ async fn independent_test_identity_captures_real_outbound_and_rejects_mismatch()
     for websocket in [false, true] {
         let (head, actual) = host.outbound(ACCOUNT, websocket, &body).await.unwrap();
         assert_eq!(actual, body);
-        assert_eq!(
-            head["headers"][1]["value"],
-            json!(b"fixture-agent".to_vec())
-        );
+        assert_eq!(head.headers[1].value, b"fixture-agent");
     }
     let query = format!("id={id}&requestId=request");
     let (status, result) = host

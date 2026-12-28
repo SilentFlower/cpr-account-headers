@@ -2,6 +2,8 @@
 
 为选定账号覆写发往模型上游的请求头，提供宿主管理端扩展页
 
+**宿主升级**　CPR 3.69.0 请使用 [v0.2.2](https://github.com/SilentFlower/cpr-account-headers/releases/tag/v0.2.2)。升级至 CPR 3.70.0 后，在原实例切换至 v0.2.3，确认插件运行正常再恢复流量。定向检测请同时升级「账号请求头检测」至 v0.1.2，原有覆写规则和出站绑定保存在原实例中
+
 ## 使用
 
 1. 从 [Releases](https://github.com/SilentFlower/cpr-account-headers/releases/latest) 下载服务器平台对应的 `.tar.gz` 安装包，在 CPR 插件管理中上传，接受完整信任并启用实例
@@ -40,7 +42,7 @@
 
 ## 作用范围
 
-- 使用 `middleware v6` 的 `outbound` 阶段，在 Provider 序列化完成后覆写头部，目标 URL、正文与账号归属保持原样
+- 使用 `middleware v7` 的 `outbound` 阶段，在 Provider 序列化完成后覆写头部，目标 URL、正文与账号归属保持原样
 - 支持模型 HTTP 请求与 WebSocket 候选握手头，OAuth、额度刷新等后台请求沿用宿主行为
 - 账号页「测试连接」沿用原生诊断；独立检测插件使用宿主定向执行接口，账号资格、租约、并发与用量由宿主维护
 - WebSocket 已建立连接沿用原握手头，新建连接使用当前规则，精确续接由宿主管理
@@ -56,7 +58,7 @@ CPR 的 `outbound` 接口在进入插件、调用下一层以及返回时传递�
 
 ## 兼容与构建
 
-发行包面向 Linux x86_64，要求 glibc 2.34 或更高。面向 CPR `>=3.43.0`，使用清单 v2、RPC v7、`middleware v6` 与 `management v2`。SDK 固定到 `1a2a4a56aed0a9660f173cb1d125b9728e2f214c`，UI 固定为 `@codex-proxy/ui 0.8.0`
+发行包面向 Linux x86_64，要求 glibc 2.34 或更高。面向 CPR `>=3.70.0, <4.0.0`，使用清单 v2、RPC v9、`middleware v7` 与 `management v2`。SDK 固定到 `e110812fe1b6726459ce709ec11e7cb4f59c9643`，UI 固定为 `@codex-proxy/ui 0.8.0`
 
 需要 Rust `1.99.1`、Node.js `>=24`、pnpm `12.6.0` 和与目标 SDK 合同匹配的 `cpr-plugin`
 
@@ -76,7 +78,7 @@ CPR_PLUGIN_CLI=/path/to/cpr-plugin bash scripts/package.sh
 
 设置 `CPR_PLUGIN_TEST_BINARY` 后可用安装包解出的二进制运行 `cargo test --locked --test protocol`。大正文测试覆盖普通文本、相似字段、未登记标记和错误类型
 
-集成验收使用官方 CPR 3.43.0 和 3.63.0、独立数据库及本地模拟上游。两个版本均验证升级后原规则、覆写开关与 512 KiB 请求。3.63.0 另验证 WebSocket 握手、规则编辑弹窗及独立检测插件返回的实际出站记录
+在隔离环境从官方 CPR 3.69.0 升级至 3.70.0，验证了规则保留、512 KiB 输入、HTTP 出站覆写、WebSocket 握手和检测插件联动
 
 ## 许可证
 

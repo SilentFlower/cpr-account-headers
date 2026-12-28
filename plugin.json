@@ -3,11 +3,11 @@
   "publisher": "silentflower",
   "name": "account-headers",
   "displayName": "账号请求头",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "按账号自定义覆写模型上游请求头",
   "license": "Apache-2.0",
   "engines": {
-    "codex-proxy-rs": ">=3.43.0"
+    "codex-proxy-rs": ">=3.70.0, <4.0.0"
   },
   "main": "bin/cpr-account-headers",
   "runtime": "trustedProcess",
@@ -21,7 +21,7 @@
   },
   "contributes": {
     "middleware": {
-      "version": 6,
+      "version": 7,
       "stages": [
         "outbound"
       ],
